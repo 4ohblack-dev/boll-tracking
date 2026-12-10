@@ -9,7 +9,7 @@ GitHubからWSLのホーム配下（例：`~/projects/boal_tracking`）にクロ
 ```bash
 sudo apt update
 sudo apt install -y git python3 python3-venv libgl1 libglib2.0-0
-cd ~/projects/boal_tracking
+cd ~/projects/boll_tracking
 bash setup.sh local
 source .venv/bin/activate
 ```
