@@ -1,0 +1,18 @@
+{
+  "checked_deg": {
+    "pan": [
+      -40,
+      40
+    ],
+    "tilt": [
+      -35,
+      35
+    ]
+  },
+  "collision_sweep_step_deg": 1,
+  "pan_poses": 81,
+  "tilt_poses": 71,
+  "tilt_to_fixed_vertical_margin_mm": 11.37,
+  "max_interference_mm3": 0,
+  "optical_rays": 441
+}

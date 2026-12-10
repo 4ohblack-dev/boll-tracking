@@ -1,0 +1,11 @@
+{
+  "outside_diameter_mm": 20,
+  "thickness_mm": 4.5,
+  "disc_thickness_mm": 2.5,
+  "hub_diameter_mm": 9,
+  "face_from_ear_mm": 12.7,
+  "spline_teeth": 20,
+  "mounting_holes_xy_mm": [[7, 0], [0, 7], [-7, 0], [0, -7]],
+  "bolt_clearance_mm": 3.35,
+  "center_tool_diameter_mm": 6.5
+}
