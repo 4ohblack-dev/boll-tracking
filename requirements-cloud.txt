@@ -1,0 +1,22 @@
+# 機械学習・モデル学習
+torch
+torchvision
+ultralytics-opencv-headless
+
+# データセット管理
+fiftyone
+pycocotools
+
+# 画像処理
+opencv-python-headless
+numpy
+scipy
+
+# 設定・データ処理
+PyYAML
+pandas
+matplotlib
+tqdm
+
+# テスト
+pytest

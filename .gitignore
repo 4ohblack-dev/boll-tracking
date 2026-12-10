@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# データセット
+datasets/
+
+# 学習済みモデル
+weights/
+*.pt
+*.onnx
+
+# 学習結果・実験ログ
+runs/
+logs/
+
+# 環境変数
+.env
