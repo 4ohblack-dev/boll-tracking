@@ -1,0 +1,14 @@
+
+serial:
+  port: /dev/ttyUSB0
+  baurate: 115200
+
+pan:
+  direction: null
+  min_angle_deg: 5
+  max_angle_deg: 175
+
+tilt:
+  direction: null
+  min_angle_deg: 5
+  max_angle_deg: 175
