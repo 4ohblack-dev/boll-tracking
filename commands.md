@@ -55,3 +55,17 @@ nvidia-smi
 
 単体テスト
 python -m pytest
+
+カメラのアタッチ
+usbipd list
+usbipd bind --busid <id>
+usbipd attach --wsl --busid <id>
+
+カメラの設定・フレーム取得テスト
+bash setup_camera.sh pc
+bash setup_camera.sh logi
+
+ライブでボール検出
+source .venv/bin/activate
+python scripts/yolo-test.py --camera pc
+python scripts/yolo-test.py --camera logi

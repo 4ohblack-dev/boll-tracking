@@ -1,10 +1,27 @@
+import argparse
+from pathlib import Path
+import subprocess
+from time import perf_counter
+
 import cv2
 from ultralytics import YOLO
 from ultralytics.engine.results import Results
-from time import perf_counter
+
+parser = argparse.ArgumentParser(description="カメラ映像でボールを検出します")
+parser.add_argument("--camera", default="/dev/video0", help="pc、logi、または /dev/videoN")
+device = parser.parse_args().camera
+if device in ("pc", "logi"):
+    setup_script = Path(__file__).resolve().parents[1] / "setup_camera.sh"
+    resolved = subprocess.run(
+        ["bash", str(setup_script), "--resolve", device], stdout=subprocess.PIPE, text=True
+    )
+    if resolved.returncode:
+        raise SystemExit(resolved.returncode)
+    device = resolved.stdout.strip()
 
 model = YOLO("yolo11n.pt")
-cap = cv2.VideoCapture(0,cv2.CAP_V4L2)
+print(f"カメラ: {device}")
+cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
 
 try:
     if not cap.isOpened():
