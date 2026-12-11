@@ -19,7 +19,6 @@ class Detector:
         self.model = YOLO(model_path,task="detect")
         self.cam = Camera(device)
 
-
     def get_pose(self):
         ok,frame = self.cam.read()
         if not ok:
@@ -39,10 +38,12 @@ class Detector:
         pose = ((x1 + x2)/2 , (y1 + y2)/2)
         return pose , result
     
-    def get_direction(self,cx,cy,pose):
+    def get_direction(self,pose,frame_shape):
         if self.fx<=0 or self.fy<=0 or pose is None:
             return None
-        
+        height,width = frame_shape[:2]
+        cx = (width-1)/2
+        cy = (height-1)/2
         u,v = pose
         rx = (u-cx)/self.fx
         ry = (v-cy)/self.fy
