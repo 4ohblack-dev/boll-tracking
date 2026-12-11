@@ -1,3 +1,4 @@
-camrera:
-  cam: 0
-  logi: 1
+camera: 
+  fx: null
+  fy: null
+  

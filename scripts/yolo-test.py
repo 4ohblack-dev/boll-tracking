@@ -1,17 +1,27 @@
 import argparse
 from pathlib import Path
 import subprocess
+import sys
 from time import perf_counter
-
 import cv2
 from ultralytics import YOLO
 from ultralytics.engine.results import Results
 
+project_root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(project_root))
+
+from src.detection.detector import Detector
+
 parser = argparse.ArgumentParser(description="カメラ映像でボールを検出します")
 parser.add_argument("--camera", default="/dev/video0", help="pc、logi、または /dev/videoN")
+parser.add_argument("--model",default="yolo11n.pt")
+parser.add_argument("--show",action="store_true")
 device = parser.parse_args().camera
+model_path = parser.parse_args().model
+isshow = parser.parse_args().show
+
 if device in ("pc", "logi"):
-    setup_script = Path(__file__).resolve().parents[1] / "setup_camera.sh"
+    setup_script = project_root / "setup_camera.sh"
     resolved = subprocess.run(
         ["bash", str(setup_script), "--resolve", device], stdout=subprocess.PIPE, text=True
     )
@@ -19,42 +29,27 @@ if device in ("pc", "logi"):
         raise SystemExit(resolved.returncode)
     device = resolved.stdout.strip()
 
-model = YOLO("yolo11n.pt")
-print(f"カメラ: {device}")
-cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
+detector = Detector(device,model_path)
 
 try:
-    if not cap.isOpened():
+    if not detector.cap.isOpened():
         raise SystemExit("cannot open camera")
-    cap.set(cv2.CAP_PROP_FOURCC,cv2.VideoWriter.fourcc(*"MJPG"))
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH,640)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT,480)
-    cap.set(cv2.CAP_PROP_FPS,30)
+    detector.cap.set(cv2.CAP_PROP_FOURCC,cv2.VideoWriter.fourcc(*"MJPG"))
+    detector.cap.set(cv2.CAP_PROP_FRAME_WIDTH,640)
+    detector.cap.set(cv2.CAP_PROP_FRAME_HEIGHT,480)
+    detector.cap.set(cv2.CAP_PROP_FPS,30)
     frames = 0
     started_at = perf_counter()
 
     while True:
-        ok,frame= cap.read()
-        if not ok:
-            raise SystemExit("cannot get frame from camera")
-        predictions = model.predict(
-            frame,classes=[32],device="cpu",imgsz=640,conf=0.4,verbose=False,
-        )
-
-        result = next(iter(predictions),None)
-        if not isinstance(result, Results):
-            raise RuntimeError("YOLOの検出結果を取得できませんでした")
-
-        boxes = result.boxes
-        if boxes is not None:
-            for box in boxes:
-                x1,y1,x2,y2 = box.xyxy[0].tolist()
-                cx = (x1+x2)/2
-                cy = (y1+y2)/2
-                print(f"中心({cx:.1f},{cy:.1f})")
-        cv2.imshow("phase2",result.plot())
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-            break
+        pose, result = detector.get_pose()
+        if pose is not None:
+            cx,cy = pose
+            print(f"中心({cx:.1f}, {cy:.1f})")
+        if isshow:
+            cv2.imshow("phase2", result.plot())
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                break
 
         frames += 1
         now = perf_counter()
@@ -66,5 +61,6 @@ try:
             started_at = now
 
 finally:
-    cap.release()
-    cv2.destroyAllWindows()
+    detector.cap.release()
+    if isshow:
+        cv2.destroyAllWindows()
