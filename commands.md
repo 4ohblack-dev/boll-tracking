@@ -29,9 +29,6 @@ OpenCVの画面表示にはWSLgなどのGUI環境が必要です。
 
 ## その他のコマンド
 
-ローカル環境構築
-bash setup.sh local
-
 クラウド環境構築（CUDA 12.6の例）
 bash setup.sh cloud cu126
 
@@ -69,3 +66,6 @@ bash setup_camera.sh logi
 source .venv/bin/activate
 python scripts/yolo-test.py --camera pc
 python scripts/yolo-test.py --camera logi
+
+local環境の構築（localの環境構築すべて）
+bash localbegin.sh

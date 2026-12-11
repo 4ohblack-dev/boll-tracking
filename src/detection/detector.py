@@ -1,21 +1,27 @@
 import cv2
 from ultralytics import YOLO
 from ultralytics.engine.results import Results
+from src.hardware.camera import Camera
+from pathlib import Path
+import yaml
+from math import atan2, degrees, hypot
 
 class Detector:
-    def __init__(self,camera,model_path) -> None:
+    def __init__(self,device,model_path,*,camera_name) -> None:
+        cam_config_path = Path(__file__).resolve().parents[2] / "configs" / "camera.yaml"
+        with cam_config_path.open(encoding="utf-8") as f:
+            profiles = yaml.safe_load(f)
+            if camera_name not in profiles:
+                raise ValueError(f"camera.yaml に {camera_name!r} の設定がありません")
+        profile = profiles[camera_name]
+        self.fx = float(profile["fx"])
+        self.fy = float(profile["fy"])
         self.model = YOLO(model_path,task="detect")
-        self.cap = cv2.VideoCapture(camera,cv2.CAP_V4L2)
-        if not self.cap.isOpened():
-            raise SystemExit("cannot open camera")
+        self.cam = Camera(device)
 
-        self.cap.set(cv2.CAP_PROP_FOURCC,cv2.VideoWriter.fourcc(*"MJPG"))
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH,640)
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT,480)
-        self.cap.set(cv2.CAP_PROP_FPS,30)
 
     def get_pose(self):
-        ok,frame = self.cap.read()
+        ok,frame = self.cam.read()
         if not ok:
             raise SystemExit("cannot get frame from camera")
         predictions = self.model.predict(
@@ -33,7 +39,20 @@ class Detector:
         pose = ((x1 + x2)/2 , (y1 + y2)/2)
         return pose , result
     
-    def get_direction(self):
-        pass
-    def to_gimbal(self):
-        pass
+    def get_direction(self,cx,cy,pose):
+        if self.fx<=0 or self.fy<=0 or pose is None:
+            return None
+        
+        u,v = pose
+        rx = (u-cx)/self.fx
+        ry = (v-cy)/self.fy
+        return rx,ry
+
+    def to_gimbal(self,direction: tuple[float,float]| None,*,pan_dir,tilt_dir):
+        if direction is None:
+            return None
+
+        rx,ry = direction
+        pan_delta = pan_dir*degrees(atan2(rx,1.0))
+        tilt_delta = tilt_dir*degrees(atan2(ry,hypot(rx,1.0)))
+        return pan_delta,tilt_delta

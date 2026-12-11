@@ -1,4 +1,11 @@
-camera: 
-  fx: null
-  fy: null
-  
+pc: 
+  fx: 100.0
+  fy: 100.0
+
+logi:
+  fx: 100.0
+  fy: 100.0
+
+v2:
+  fx: 100.0
+  fy: 100.0
