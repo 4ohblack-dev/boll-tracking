@@ -1,6 +1,5 @@
 from contextlib import ExitStack
 from pathlib import Path
-
 import yaml
 from gpiozero import AngularServo
 from gpiozero.pins.lgpio import LGPIOFactory
@@ -84,4 +83,8 @@ class Gimbal:
             pin_factory=factory,
         )
 
-    
+    def set_gimbal(self, rx: float, ry: float) -> None:
+        pan_min, pan_max = sorted((self.pan.min_angle, self.pan.max_angle))
+        tilt_min, tilt_max = sorted((self.tilt.min_angle, self.tilt.max_angle))
+        self.pan.angle = min(max(rx, pan_min), pan_max)
+        self.tilt.angle = min(max(ry, tilt_min), tilt_max)
