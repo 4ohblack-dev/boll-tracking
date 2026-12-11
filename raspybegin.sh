@@ -9,6 +9,7 @@ sudo apt-get install -y \
     python3 \
     python3-venv \
     libgl1 \
+    v4l-utils \
     libglib2.0-0t64 \
     python3-gpiozero \
     python3-lgpio \

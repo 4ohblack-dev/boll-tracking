@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-sudo apt update
-sudo apt install -y git python3 python3-venv libgl1 libglib2.0-0
-cd ~/projects/boll_tracking
-bash setup.sh local
-source .venv/bin/activate
+set -euo pipefail
 
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-pip install ultralytics opencv-python pyyaml numpy pandas matplotlib pytest
-pip freeze > requirements-local.txt
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+sudo apt-get update
+glib_package=libglib2.0-0
+if apt-cache show libglib2.0-0t64 >/dev/null 2>&1; then
+    glib_package=libglib2.0-0t64
+fi
+sudo apt-get install -y git python3 python3-venv libgl1 "$glib_package" v4l-utils
+
+bash setup.sh local

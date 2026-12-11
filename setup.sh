@@ -20,6 +20,8 @@ fi
 
 case "$mode" in
     local)
+        # ROS 2 などが追加した外部の Python パッケージを参照しない。
+        unset PYTHONPATH
         torch_index="https://download.pytorch.org/whl/cpu"
         ;;
 
@@ -199,10 +201,7 @@ import torch
 import torchvision
 import cv2
 import numpy
-import scipy
 import yaml
-import pandas
-import matplotlib
 
 from ultralytics import YOLO
 
@@ -247,6 +246,9 @@ print("=" * 50)
 # Cloud環境の確認
 if mode == "cloud":
     import fiftyone
+    import matplotlib
+    import pandas
+    import scipy
     from pycocotools import mask
 
     if not torch.cuda.is_available():
@@ -259,8 +261,6 @@ if mode == "cloud":
 
 # Local環境の確認
 else:
-    import serial
-
     if torch.version.cuda is not None:
         raise RuntimeError(
             "CPU-only PyTorch was expected."
@@ -277,7 +277,7 @@ PY
 # 12. インストール済みバージョンの保存
 # ==================================================
 
-"$vpy" -m pip freeze > "requirements-${mode}-lock.txt"
+"$vpy" -m pip freeze --local > "requirements-${mode}-lock.txt"
 
 # ==================================================
 # 13. 完了メッセージ
