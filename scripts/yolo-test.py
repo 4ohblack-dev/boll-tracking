@@ -4,13 +4,12 @@ import subprocess
 import sys
 from time import perf_counter
 import cv2
-from ultralytics import YOLO
-from ultralytics.engine.results import Results
 
 project_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(project_root))
 
 from src.detection.detector import Detector
+from src.hardware.camera import Camera
 
 parser = argparse.ArgumentParser(description="カメラ映像でボールを検出します")
 parser.add_argument("--camera", choices=("pc", "logi"), default="pc")
@@ -27,7 +26,8 @@ if resolved.returncode:
     raise SystemExit(resolved.returncode)
 device = resolved.stdout.strip()
 
-detector = Detector(device, args.model, camera_name=camera_name)
+detector = Detector(args.model)
+camera = Camera(device)
 isshow = args.show
 
 try:
@@ -35,7 +35,11 @@ try:
     started_at = perf_counter()
 
     while True:
-        pose, result = detector.get_pose()
+        ok, frame = camera.read()
+        if not ok or frame is None:
+            raise SystemExit("カメラからフレームを取得できませんでした")
+
+        pose, result = detector.detect(frame)
         if pose is not None:
             u,v = pose
             print(f"中心({u:.1f}, {v:.1f})")
@@ -54,6 +58,6 @@ try:
             started_at = now
 
 finally:
-    detector.cam.release()
+    camera.release()
     if isshow:
         cv2.destroyAllWindows()
