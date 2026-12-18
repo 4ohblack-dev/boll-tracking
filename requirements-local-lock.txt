@@ -24,6 +24,7 @@ pillow==13.0.0
 polars==2.2.0
 polars-runtime-32==2.2.0
 psutil==7.2.2
+pycocotools==2.0.11
 pyparsing==3.3.3
 python-dateutil==4.0.0
 PyYAML==6.0.4
@@ -32,6 +33,7 @@ setuptools==84.2.1
 sympy==1.14.0
 torch==2.15.0+cpu
 torchvision==0.29.2+cpu
+tqdm==4.70.2
 truststore==0.10.5
 typing_extensions==4.16.0
 tzdata==2026.6
