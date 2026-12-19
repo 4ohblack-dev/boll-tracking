@@ -11,3 +11,4 @@ fi
 sudo apt-get install -y git python3 python3-venv libgl1 "$glib_package" v4l-utils
 
 bash setup.sh local
+source .venv/bin/activate

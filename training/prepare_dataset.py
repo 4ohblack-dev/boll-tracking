@@ -1,5 +1,6 @@
 import argparse
 import random
+import shutil
 import time
 from pathlib import Path
 from collections import defaultdict
@@ -27,6 +28,8 @@ def valid_image(path, size):
     try:
         with Image.open(path) as im:
             im.load()
+            if im.size != size:
+                return False
         return True
     except (OSError, ValueError):
         return False
@@ -75,13 +78,14 @@ def prepare_split(args, split, session):
         else:
             labels[image_id].append(box)
     rng = random.Random(args.seed + (split == 'val'))
+    excluded.update(args.exclude_image_id)
     positives = sorted(set(labels) - excluded)
     limit = args.max_train if split == 'train' else args.max_val
     if limit is not None:
         positives = rng.sample(positives, min(limit, len(positives)))
     if not positives:
         raise ValueError(f'No positive images for {split}')
-    pool = sorted(set(coco.getImgIds()) - all_ball_ids)
+    pool = sorted(set(coco.getImgIds()) - all_ball_ids - excluded)
     negatives = rng.sample(pool, min(len(pool), round(len(positives)*args.negative_ratio)))
     ids = sorted(positives + negatives)
     image_dir = args.output / 'images' / split
@@ -98,6 +102,10 @@ def prepare_split(args, split, session):
     for image_id in tqdm(ids, desc=split):
         info = coco.imgs[image_id]
         target = image_dir / info['file_name']
+        if args.image_cache is not None and not valid_image(target, (info['width'], info['height'])):
+            cached = args.image_cache / 'images' / split / info['file_name']
+            if valid_image(cached, (info['width'], info['height'])):
+                shutil.copyfile(cached, target)
         download_image(session, split, info, target)
         label = label_dir / target.with_suffix('.txt').name
         lines = ['0 ' + ' '.join(f'{v:.9f}' for v in box) for box in labels.get(image_id, [])]
@@ -113,6 +121,10 @@ def main():
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--max-train', type=int, help='Maximum positive train images')
     parser.add_argument('--max-val', type=int, help='Maximum positive val images')
+    parser.add_argument('--exclude-image-id', type=int, action='append', default=[],
+                        help='COCO image ID to omit; repeat for multiple IDs')
+    parser.add_argument('--image-cache', type=Path,
+                        help='Existing converted dataset from which to reuse images')
     args = parser.parse_args()
     if not 0 <= args.negative_ratio <= 1:
         parser.error('--negative-ratio must be between 0 and 1')

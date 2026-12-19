@@ -1,5 +1,6 @@
 """Validate YOLO ball dataset and save annotated previews."""
 import argparse
+import hashlib
 import math
 import random
 from pathlib import Path
@@ -32,7 +33,7 @@ def check_split(root, split, preview_dir, samples, seed, errors):
     image_dir, label_dir = root/'images'/split, root/'labels'/split
     if not image_dir.is_dir() or not label_dir.is_dir():
         errors.append(f'{split}: missing image or label directory')
-        return set()
+        return set(), set()
     images = sorted(p for p in image_dir.iterdir() if p.suffix.lower() in ('.jpg','.jpeg','.png'))
     labels = {p.stem: p for p in label_dir.glob('*.txt')}
     stems = {p.stem for p in images}
@@ -42,7 +43,7 @@ def check_split(root, split, preview_dir, samples, seed, errors):
         errors.append(f'{split}: no images')
     for stem in sorted(labels.keys() - stems):
         errors.append(f'{split}: orphan label {stem}')
-    records, sizes = [], []
+    records, sizes, hashes = [], [], set()
     for path in images:
         try:
             if path.stem not in labels:
@@ -51,6 +52,10 @@ def check_split(root, split, preview_dir, samples, seed, errors):
             with Image.open(path) as im:
                 im.load()
                 width, height = im.size
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest in hashes:
+                errors.append(f'{split}/{path.name}: duplicate image content')
+            hashes.add(digest)
             sizes.extend(w*h for _,_,w,h in boxes)
             records.append((path, boxes))
         except (OSError, ValueError) as exc:
@@ -76,7 +81,7 @@ def check_split(root, split, preview_dir, samples, seed, errors):
             for x,y,w,h in boxes:
                 draw.rectangle(((x-w/2)*width,(y-h/2)*height,(x+w/2)*width,(y+h/2)*height), outline='lime', width=max(2,width//320))
             im.save(dest/f'{path.stem}.jpg')
-    return stems
+    return stems, hashes
 
 
 def main():
@@ -89,11 +94,13 @@ def main():
     if args.samples < 0:
         parser.error('--samples must be nonnegative')
     errors = []
-    train = check_split(args.dataset,'train',args.preview_dir,args.samples,args.seed,errors)
-    val = check_split(args.dataset,'val',args.preview_dir,args.samples,args.seed,errors)
+    train, train_hashes = check_split(args.dataset,'train',args.preview_dir,args.samples,args.seed,errors)
+    val, val_hashes = check_split(args.dataset,'val',args.preview_dir,args.samples,args.seed,errors)
     overlap = train & val
     if overlap:
         errors.append(f'Train/val duplicate image stems: {len(overlap)}')
+    if train_hashes & val_hashes:
+        errors.append(f'Train/val duplicate image content: {len(train_hashes & val_hashes)}')
     if errors:
         for error in errors[:30]:
             print('ERROR:',error)
