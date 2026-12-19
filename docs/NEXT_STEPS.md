@@ -1,10 +1,55 @@
 # Boll Tracking: 残作業・実装引き継ぎ
-更新: 2026-12-19（JST）
+更新: 2026-12-19 夜（JST）
 
 ## 目的と範囲
 12/20までの目標は、COCOから作ったボール専用データセットでYOLO11nを転移学習し、Raspberry Pi 5 + Camera Module V2 + パン・チルトジンバルでボールを追従させること。今回は既存Ultralytics API/CLIを使用する。ネットワーク、重み移植、損失関数、学習ループ、マスク/セグメンテーションの自作は別の学習プロジェクトに分離し、この期限の必須作業にしない。
 
-## 現状（根拠）
+## 12/19 夜の進捗：PCで本学習モデルのリアルタイム検出成功
+- [x] Thunder Computeの本学習runから `artifacts/thunder/runs/train/ball_yolo11n/weights/best.pt` をローカルに回収し、YOLO11nの読み込みを確認（smoke testの重みと区別）。
+- [x] WSL2のCPU環境（Ultralytics 8.4.233、Python 3.14.4、torch 2.15.0+cpu）でUSB接続のPCカメラを利用。最初は /dev/video* がなく、認識後も通常の取得では緑一色・検出なしだった。YOLOを介さないOpenCV撮影でも同現象を再現。
+- [x] V4L2でMJPG/YUYV対応を確認。MJPG、640×480、30 FPSを明示し、OpenCVで正常な画像を取得。直接撮影の一部に映像乱れがあったため、長時間の安定性は未確認。
+- [x] OpenCVとUltralytics Python APIによる本学習モデルのリアルタイムボール検出がユーザーの実行報告で成功。入力imgsz=320、conf=0.25、device=cpuのテスト例を使用。実測処理FPS、定量精度、COCOベースライン比較は未確認。カメラの公称30 FPSを推論FPSと混同しない。
+- [ ] 既存Detectorへのモデル切替・カメラフォーマット設定の統合、Piへの配備、Pi Camera V2の取得、ジンバル校正、P制御、実機追従は引き続き残作業。ローカルのテストコード自体のcommit/pushは未確認。
+
+### 再現用の最小テスト例（リポジトリルート）
+`predict source=0` で映像が乱れる場合は、V4L2の設定を明示した下記構成で試す。実機画像・学習重みは公開リポジトリに含めない。
+
+```python
+import cv2
+from ultralytics import YOLO
+
+model = YOLO("artifacts/thunder/runs/train/ball_yolo11n/weights/best.pt")
+cap = cv2.VideoCapture(0, cv2.CAP_V4L2)
+try:
+    if not cap.isOpened():
+        raise RuntimeError("Camera open failed")
+    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    cap.set(cv2.CAP_PROP_FPS, 30)
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            break
+        result = model.predict(frame, imgsz=320, conf=0.25,
+                               device="cpu", verbose=False)[0]
+        cv2.imshow("Ball Tracking", result.plot())
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
+finally:
+    cap.release()
+    cv2.destroyAllWindows()
+```
+
+### 次に着手する作業
+1. 同じ画像・動画でCOCO事前学習モデル (sports ball=32) と専用モデル (0) を簡易比較し、精度と処理FPSを記録する。
+2. Raspberry Pi 5で使用するカメラの連続取得を検証し、専用重みを配備して推論を確認する。
+3. 既存Detector/Cameraへ設定を統合し、検出中心の出力、Tracker/Controllerのdry-run、ジンバル校正とP制御を実装・検証する。
+4. 実機追従と安全停止を確認し、最終結果を記録する。期限内はNCNNやPID追加項より追従完成を優先。
+
+以下の既存手順は開発時の設計・再現用として残す。進捗判定は上記の最新報告を優先する。
+
+## 現状（根拠：更新前の調査スナップショット）
 調査時の main: `ae7d27cea8f35e8b7c2adc82465a66ee015504f5` (add lib)。
 - [x] CPU環境の起動・データセット生成（ローカル実行報告）。`training/prepare_dataset.py` はsports ballを抽出し、YOLOクラス0に変換する。ボールのない画像も既定20%比率で追加する。
 - [x] CPU smoke test: YOLO11n、1 epoch、320px、batch 4、fraction 0.01。51 train / 199 val、best.pt / last.pt 各5.5 MBの保存と検証まで成功。mAP50=0.0204、mAP50-95=0.00342は試験結果であり、完成モデルの精度ではない。
@@ -13,7 +58,8 @@
 - [x] `src/detection/detector.py` はフレーム入力と中心座標出力を備え、`src/hardware/camera.py` のUSB/V4L2カメラ取得から分離済み。`scripts/yolo-test.py` でPC/Logitechカメラ検出とFPS測定が可能。ただしモデル切替に未対応（後述）。
 - [x] `src/hardware/gimbal.py` はAngularServo + LGPIOFactory、角度制限とcloseを用意。`scripts/calib_gimbal.py` は片軸+5度の確認用。
 - [ ] Pi Camera V2/CSI対応、カメラ校正、追従制御、統合試験は未確認/未実装。取得した `src/tracking/tracker.py` と `src/control/controller.py` は空。統合の候補 `scripts/run_tracking.py` は取得できなかった。
-- [ ] GPU本学習、性能比較、モデル変換、実機上の一連の動作は未確認。
+- [x] GPU本学習モデルの重み回収・PC上のリアルタイム検出成功（12/19夜の報告）。
+- [ ] 性能比較、モデル変換、実機上の一連の動作は未確認。
 
 ## 優先度・日程（提案）
 | 優先 | 作業 | 環境 | 目安 | 完了判定 |
