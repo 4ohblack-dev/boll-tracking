@@ -15,6 +15,7 @@ weights/
 # 学習結果・実験ログ
 runs/
 logs/
+artifacts/
 
 # 環境変数
 .env
